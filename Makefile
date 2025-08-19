@@ -9,19 +9,19 @@ ${BLT}:
 	docker build -t ${IMG} .
 	@touch ${BLT}
 
-run: build
+nodaemon: build
 	@if [ -n "$$(docker ps -q -f name=^${CTN}$$)" ]; then \
 		echo "${CTN} is already running in the background."; \
 	else \
 		docker run --name ${CTN} -it --rm -p 8080:8080 ${IMG};\
 	fi
 
-daemon: build
+run: build
 	@if [ -n "$$(docker ps -q -f name=^${CTN}$$)" ]; then \
 		echo "${CTN} is already running in the background."; \
 	else \
 		docker run -d --name ${CTN} -it --rm -p 8080:8080 ${IMG} > /dev/null 2>&1;\
-		echo RUNNING...;\
+		echo RUNNING... in background @ localhost:8080;\
 	fi
 
 clean: stop
@@ -35,8 +35,10 @@ clean: stop
 
 re: clean build
 
-prune: clean
-	docker system prune -f -a
+rerun: re run
+
+fclean: clean
+	docker system prune -f --filter label=^${CTN}$$
 
 stop:
 	@if [ -n "$$(docker ps -q -f name=^${CTN}$$)" ]; then \
@@ -47,4 +49,4 @@ stop:
 		echo "No running container named ${CTN}"; \
 	fi
 
-.PHONY: build run daemon clean re prune stop
+.PHONY: build run nodaemon clean re rerun fclean stop
