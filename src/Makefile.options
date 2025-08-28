@@ -1,9 +1,9 @@
 
 #----------------------------------------------------------------------
-#           SETTINGS FOR THE ELIOM PROJECT simple_client
+#           SETTINGS FOR THE ELIOM PROJECT h2n42
 #----------------------------------------------------------------------
 
-PROJECT_NAME := simple_client
+PROJECT_NAME := h2n42
 
 # Source files for the server
 SERVER_FILES := $(wildcard *.eliomi *.eliom)

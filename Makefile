@@ -23,15 +23,16 @@ run: build
 		docker run -d --name ${CTN} -it --rm -p 8080:8080 ${IMG} > /dev/null 2>&1;\
 		echo RUNNING... in background @ localhost:8080;\
 	fi
+	@open "http://localhost:8080" > /dev/null 2>&1;
 
 clean: stop
 	@if [ -n "$$(docker images -q ${IMG}:latest)" ]; then \
 		docker rmi ${IMG} > /dev/null 2>&1; \
 		echo "Image removed."; \
-		rm -fr ${BLT}; \
 	else \
 		echo "Image ${IMG} not found — nothing to clean."; \
 	fi
+	rm -fr ${BLT}; \
 
 re: clean build
 
