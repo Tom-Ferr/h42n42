@@ -23,4 +23,4 @@ CMD ["make", "test.byte"]
 
 
 # docker run -it --rm -v ./src:/home/opam/app -p 8080:8080 o2
-# eliom-distillery -name simple_client -template basic.ppx -y
+# eliom-distillery -name h42n42 -template app.exe -y
