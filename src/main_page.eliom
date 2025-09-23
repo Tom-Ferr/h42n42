@@ -10,7 +10,32 @@ open Eliom_content.Html.F
                         ["css"; "h42n42.css"])
                    () ]
   
+let river =
+  div
+    ~a:[
+      a_class ["river"];
+      a_id "main-river";
+      a_style "position:absolute;
+                top:0px; left:0px;
+                width:100%; height:80px;
+                background-color:blue;
+                opacity:0.6;"
+                
+    ]
+    []
 
+let hospital =
+  Eliom_content.Html.F.div
+    ~a:[
+      a_class ["hospital"];
+      a_id "main-hospital";
+      a_style
+        "position:absolute;
+         bottom:0px; left:0px;
+         width:100%; height:80px;
+         background-color:grey;"
+    ]
+    []
 
   let my_button = 
               button
@@ -23,8 +48,8 @@ open Eliom_content.Html.F
 
   let page_body = 
             body [
-              h1 [txt "Welcome to Eliom!"];
-              my_button;
+              river;
+              hospital;
             ]
   
 
@@ -37,123 +62,82 @@ open Eliom_content.Html.F
 
 [%%client
 open Js_of_ocaml
-open Lwt.Infix
 open Js_of_ocaml_lwt
+open Lwt.Infix
+open Creet
+
+(* Collision helper: checks if vertical overlap occurs *)
+let rects_overlap y size ry rh =
+  y < ry +. rh && y +. float_of_int size > ry
+
+let speed = 80.0 +. float_of_int (Random.int 120)
+let size = 50
+
+let infect (c: creet) =
+  let prob = Random.int 100 in
+  if prob < 10 then (
+    c#elt##.style##.backgroundColor := Js.string "yellow";
+    c#set_status Berserk
+  ) else if prob >= 90 then (
+    c#elt##.style##.backgroundColor := Js.string "red";
+    let new_size = (float_of_int c#get_size) *. 0.85 in
+    c#set_size (int_of_float new_size);
+    c#elt##.style##.width := Js.string (string_of_int c#get_size ^ "px");
+    c#elt##.style##.height := Js.string (string_of_int c#get_size ^ "px");
+    c#set_status Mean
+  ) else (
+    c#elt##.style##.backgroundColor := Js.string "cyan";
+    c#set_status Infected
+  );
+  let new_speed = c#get_speed *. 0.85 in
+  c#set_speed new_speed
+
+
+
+let heal (c: creet) = 
+  c#set_status Healthy;
+  c#elt##.style##.backgroundColor := Js.string "green";
+  c#set_speed 80.0;
+  c#set_size 50;
+  c#elt##.style##.width := Js.string (string_of_int c#get_size ^ "px");
+  c#elt##.style##.height := Js.string (string_of_int c#get_size ^ "px")
 
 let () =
-  Dom_html.window##.onload :=
-    Dom_html.handler (fun _ ->
+  Dom_html.window##.onload := Dom_html.handler (fun _ ->
 
-      let square_size = 50 in
-      let square_count = ref 0 in  (* unique ID counter *)
+    let river_height = 80. in
+    let hospital_height = 80. in
+    let window_height = float_of_int Dom_html.window##.innerHeight in
 
-      let create_square ~speed ~color () =
-        let square = Dom_html.createDiv Dom_html.document in
-        let id = "square_" ^ string_of_int !square_count in
-        incr square_count;
-        square##.id := Js.string id;
+    (* Spawn creeets over time *)
+    let rec spawn () =
+      let new_creet = new creet ~size ~speed ~color:"green" in
 
-        square##.style##.width := Js.string (string_of_int square_size ^ "px");
-        square##.style##.height := Js.string (string_of_int square_size ^ "px");
-        square##.style##.backgroundColor := Js.string color;
-        square##.style##.position := Js.string "absolute";
-        Dom_html.document##.body##appendChild (square :> Dom.node Js.t) |> ignore;
+      (* Each creeet checks collision with river or hospital *)
+      let rec check_collision () =
+        let y = new_creet#get_y in
+        let size = new_creet#get_size in
+        if rects_overlap y size 0. river_height && new_creet#get_status = Healthy then
+          infect new_creet
+        else if rects_overlap y size (window_height -. hospital_height) hospital_height && new_creet#is_dragged then
+          heal new_creet ;
 
-        (* Position refs *)
-        let x = ref (float_of_int (Random.int (Dom_html.window##.innerWidth - square_size))) in
-        let y = ref (float_of_int (Random.int (Dom_html.window##.innerHeight - square_size))) in
-        square##.style##.left := Js.string (string_of_int (int_of_float !x) ^ "px");
-        square##.style##.top := Js.string (string_of_int (int_of_float !y) ^ "px");
-
-        (* Drag state *)
-        let dragging = ref false in
-        let drag_offset_x = ref 0.0 in
-        let drag_offset_y = ref 0.0 in
-
-        (* Target for autonomous movement *)
-        let target_x = ref !x in
-        let target_y = ref !y in
-
-        (* Mouse down on this square *)
-        square##.onmousedown := (Dom_html.handler (fun e ->
-            dragging := true;
-            drag_offset_x := float_of_int e##.clientX -. !x;
-            drag_offset_y := float_of_int e##.clientY -. !y;
-            Js._true
-          ));
-
-        (* Mouse move for this square - attached to document *)
-        ignore (Dom_html.addEventListener Dom_html.document Dom_html.Event.mousemove
-                  (Dom_html.handler (fun e ->
-                       if !dragging then (
-                         x := float_of_int e##.clientX -. !drag_offset_x;
-                         y := float_of_int e##.clientY -. !drag_offset_y;
-                         (* clamp *)
-                         x := max 0. (min !x (float_of_int (Dom_html.window##.innerWidth - square_size)));
-                         y := max 0. (min !y (float_of_int (Dom_html.window##.innerHeight - square_size)));
-                         square##.style##.left := Js.string (string_of_int (int_of_float !x) ^ "px");
-                         square##.style##.top := Js.string (string_of_int (int_of_float !y) ^ "px")
-                       );
-                       Js._true
-                     )) Js._false);
-
-        (* Mouse up for this square - attached to document *)
-        ignore (Dom_html.addEventListener Dom_html.document Dom_html.Event.mouseup
-                  (Dom_html.handler (fun _ ->
-                       if !dragging then (
-                         dragging := false;
-                         (* new target only for this square *)
-                         target_x := float_of_int (Random.int (Dom_html.window##.innerWidth - square_size));
-                         target_y := float_of_int (Random.int (Dom_html.window##.innerHeight - square_size))
-                       );
-                       Js._true
-                     )) Js._false);
-
-        (* Autonomous movement *)
-        let rec loop () : unit Lwt.t =
-          if not !dragging then (
-            let dx = !target_x -. !x in
-            let dy = !target_y -. !y in
-            let distance = sqrt (dx *. dx +. dy *. dy) in
-
-            if distance < 1.0 then (
-              target_x := float_of_int (Random.int (Dom_html.window##.innerWidth - square_size));
-              target_y := float_of_int (Random.int (Dom_html.window##.innerHeight - square_size))
-            );
-
-            let dx = !target_x -. !x in
-            let dy = !target_y -. !y in
-            let distance = sqrt (dx *. dx +. dy *. dy) in
-            if distance > 0.0 then (
-              let step = speed /. 60.0 in
-              let step_ratio = min 1.0 (step /. distance) in
-              x := !x +. dx *. step_ratio;
-              y := !y +. dy *. step_ratio;
-              square##.style##.left := Js.string (string_of_int (int_of_float !x) ^ "px");
-              square##.style##.top := Js.string (string_of_int (int_of_float !y) ^ "px");
-            );
-          );
-          Lwt_js.sleep (1.0 /. 60.0) >>= loop
-        in
-        Lwt.async loop
+        Lwt_js.sleep (1.0 /. 60.0) >>= check_collision
       in
+      Lwt.async check_collision;
 
-      (* Spawn squares over time *)
-      let rec spawn () =
-        let colors = [|"red"; "blue"; "green"; "orange"; "purple"|] in
-        let speed = 80.0 +. float_of_int (Random.int 120) in
-        let color = colors.(Random.int (Array.length colors)) in
-        create_square ~speed ~color ();
-        let wait_time = 0.5 +. Random.float 1.5 in
-        Lwt_js.sleep wait_time >>= spawn
-      in
+      (* Wait a random time then spawn next creeet *)
+      let wait_time = 0.5 +. Random.float 1.5 in
+      Lwt_js.sleep wait_time >>= spawn
+    in
 
-      Lwt.async spawn;
+    Lwt.async spawn;
 
-      Js._true
-    )
+    Js._true
+  )
 ;;
 ]
+
 
 
 
