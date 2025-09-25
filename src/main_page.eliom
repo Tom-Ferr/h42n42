@@ -62,8 +62,8 @@ let () = Random.init (int_of_float (Js_of_ocaml.Js.date##now))
 
 let speed = ref 120.
 let size = 50
-let infection_duration = 10.0  (* seconds before an infected creeet dies *)
-let spawn_time = 0.5 +. Random.float 3.5
+let infection_duration = 20.0  (* seconds before an infected creeet dies *)
+let spawn_time = 2.0
 
 let all_creets : creet list ref = ref []
 
@@ -132,9 +132,23 @@ let heal (c: creet) =
   c#elt##.style##.width := Js.string (string_of_int c#get_size ^ "px");
   c#elt##.style##.height := Js.string (string_of_int c#get_size ^ "px")
 
+
+
 let () =
   if !game_state = Running then begin
     Dom_html.window##.onload := Dom_html.handler (fun _ ->
+
+      let game_over () =
+        let text = Dom_html.createDiv Dom_html.document in
+          text##.innerHTML := Js.string "GAME OVER";
+          text##.style##.position := Js.string "absolute";
+          text##.style##.top := Js.string "50%";
+          text##.style##.left := Js.string "50%";
+          text##.style##.transform := Js.string "translate(-50%, -50%)";
+          text##.style##.fontSize := Js.string "48px";
+          text##.style##.color := Js.string "red";
+          text##.style##.textAlign := Js.string "center";
+          Dom_html.document##.body##appendChild (text :> Dom.node Js.t) |> ignore in
 
       let river_height = 80. in
       let hospital_height = 80. in
@@ -226,7 +240,7 @@ let () =
       let rec check_creets () =
       match !all_creets with
       | [] ->
-          Js_of_ocaml.Firebug.console##log (Js.string "GAME OVER");
+          game_over ();
           Lwt.return_unit
       | _ ->
           if List.exists (fun c -> c#get_status = Healthy) !all_creets then
