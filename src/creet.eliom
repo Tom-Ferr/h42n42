@@ -118,6 +118,9 @@ class creet ~size ~speed ~color =
     method set_speed s = speed <- s
     method set_size s = size <- s
     method set_status (s : kind) = status <- s
+    method set_target x y = 
+      target_x <- x;
+      target_y <- y;
 
     (* expose id and dom element if needed *)
     method id = id
