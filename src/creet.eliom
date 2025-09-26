@@ -5,6 +5,7 @@ open Lwt.Infix
 
 (* counter to assign unique IDs *)
 let square_counter = ref 0
+
 type kind =
   | Healthy
   | Infected
@@ -31,56 +32,23 @@ class creet ~size ~speed ~color =
     val mutable status : kind = Healthy
 
     initializer
-      (* style the elt *)
+      (* style the element *)
       elt##.style##.width := Js.string (string_of_int size ^ "px");
       elt##.style##.height := Js.string (string_of_int size ^ "px");
       elt##.style##.backgroundColor := Js.string color;
       elt##.style##.position := Js.string "absolute";
 
-      (* give unique id and class *)
+      (* unique ID and class *)
       elt##.id := Js.string ("creet-" ^ string_of_int id);
       elt##.className := Js.string "moving-creet";
 
       Dom_html.document##.body##appendChild (elt :> Dom.node Js.t) |> ignore;
-
       self#update_position ();
 
-      (* events *)
-      elt##.onmousedown := Dom_html.handler (fun e ->
-        dragging <- true;
-        drag_offset_x <- float_of_int e##.clientX -. x;
-        drag_offset_y <- float_of_int e##.clientY -. y;
-        Js._true
-      );
+      (* setup drag handlers *)
+      self#setup_drag ();
 
-      ignore (
-        Dom_html.addEventListener Dom_html.document Dom_html.Event.mousemove
-          (Dom_html.handler (fun e ->
-            if dragging then (
-              x <- float_of_int e##.clientX -. drag_offset_x;
-              y <- float_of_int e##.clientY -. drag_offset_y;
-              self#clamp_to_window ();
-              self#update_position ();
-            );
-            Js._true
-          ))
-          Js._false
-      );
-
-      ignore (
-        Dom_html.addEventListener Dom_html.document Dom_html.Event.mouseup
-          (Dom_html.handler (fun _ ->
-            if dragging then (
-              dragging <- false;
-              (* pick new target after drag *)
-              target_x <- float_of_int (Random.int (Dom_html.window##.innerWidth - size));
-              target_y <- float_of_int (Random.int (Dom_html.window##.innerHeight - size));
-            );
-            Js._true
-          ))
-          Js._false
-      );
-
+      (* start animation *)
       Lwt.async self#animate
 
     method private update_position () =
@@ -115,14 +83,52 @@ class creet ~size ~speed ~color =
       in
       loop ()
 
+    method private setup_drag () =
+      let open Lwt_js_events in
+      (* mousedown triggers drag *)
+      let mousedown_handler ev _ =
+        dragging <- true;
+        drag_offset_x <- float_of_int ev##.clientX -. x;
+        drag_offset_y <- float_of_int ev##.clientY -. y;
+
+        (* mousemove while dragging *)
+        let move_handler ev _ =
+          if dragging then (
+            x <- float_of_int ev##.clientX -. drag_offset_x;
+            y <- float_of_int ev##.clientY -. drag_offset_y;
+            self#clamp_to_window ();
+            self#update_position ();
+          );
+          Lwt.return_unit
+        in
+
+        (* mouseup ends drag *)
+        let up_handler _ _ =
+          if dragging then (
+            dragging <- false;
+            target_x <- float_of_int (Random.int (Dom_html.window##.innerWidth - size));
+            target_y <- float_of_int (Random.int (Dom_html.window##.innerHeight - size));
+          );
+          Lwt.return_unit
+        in
+
+        (* attach move and up handlers *)
+        mousemoves Dom_html.document move_handler |> ignore;
+        mouseups Dom_html.document up_handler |> ignore;
+
+        Lwt.return_unit
+      in
+      mousedowns elt mousedown_handler |> ignore
+
+    (* setters *)
     method set_speed s = speed <- s
     method set_size s = size <- s
     method set_status (s : kind) = status <- s
-    method set_target x y = 
-      target_x <- x;
-      target_y <- y;
+    method set_target tx ty =
+      target_x <- tx;
+      target_y <- ty
 
-    (* expose id and dom element if needed *)
+    (* getters *)
     method id = id
     method elt = elt
     method get_x = x
