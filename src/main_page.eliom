@@ -138,7 +138,31 @@ let start_game () =
     text##.style##.fontSize := Js.string "48px";
     text##.style##.color := Js.string "red";
     text##.style##.textAlign := Js.string "center";
-    Dom_html.document##.body##appendChild (text :> Dom.node Js.t) |> ignore
+    Dom_html.document##.body##appendChild (text :> Dom.node Js.t) |> ignore;
+
+    (* Start button *)
+    let retry_btn = Dom_html.createButton Dom_html.document in
+    retry_btn##.innerHTML := Js.string "Retry";
+    retry_btn##.style##.position := Js.string "absolute";
+    retry_btn##.style##.top := Js.string "70%";
+    retry_btn##.style##.left := Js.string "50%";
+    retry_btn##.style##.transform := Js.string "translate(-50%, -50%)";
+    retry_btn##.style##.padding := Js.string "20px 40px";
+    retry_btn##.style##.fontSize := Js.string "24px";
+    retry_btn##.style##.cursor := Js.string "pointer";
+    Dom_html.document##.body##appendChild (retry_btn :> Dom.node Js.t) |> ignore;
+
+    let handler _ =
+        ignore (
+          Js_of_ocaml.Js.Unsafe.meth_call
+            Js_of_ocaml.Dom_html.window##.location
+            "reload"
+            [| Js_of_ocaml.Js.Unsafe.inject Js._true |]
+        );
+        Js._true
+      in
+    Dom_html.addEventListener retry_btn Dom_html.Event.click
+      (Dom_html.handler handler) Js._false |> ignore
   in
 
   let collision_pairs : (int * int, unit) Hashtbl.t = Hashtbl.create 100 in
