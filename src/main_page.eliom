@@ -55,6 +55,7 @@ let size = ref 50
 let infection_duration = ref 20.0  (* seconds before an infected creeet dies *)
 let spawn_time = ref 2.0
 let panic_rate = ref 1.
+let number_creets = ref 3
 
 let all_creets : creet list ref = ref []
 
@@ -140,7 +141,7 @@ let start_game () =
     text##.style##.textAlign := Js.string "center";
     Dom_html.document##.body##appendChild (text :> Dom.node Js.t) |> ignore;
 
-    (* Start button *)
+    (* Retry button *)
     let retry_btn = Dom_html.createButton Dom_html.document in
     retry_btn##.innerHTML := Js.string "Retry";
     retry_btn##.style##.position := Js.string "absolute";
@@ -237,6 +238,8 @@ let start_game () =
     all_creets := new_creet :: !all_creets;
 
     let rec check_river_hospital () =
+      if new_creet#get_status = Healthy then
+        new_creet#set_speed !speed;
       let y = new_creet#get_y in
       let size = new_creet#get_size in
       if y < river_height && new_creet#get_status = Healthy && not new_creet#is_dragged then
@@ -259,8 +262,15 @@ let start_game () =
         Lwt_js.sleep !spawn_time >>= check_creets
   in
 
+  let rec spawn_ncreets () = 
+    if !number_creets <> 0 then begin
+      spawn();
+      number_creets := !number_creets - 1;
+      spawn_ncreets ();
+    end
+  in
   Lwt.async (fun () ->
-    spawn ();
+    spawn_ncreets ();
     Lwt_js.sleep !spawn_time >>= check_creets
   )
 ;;
@@ -346,6 +356,13 @@ let () =
         ~on_change:(fun v -> size := int_of_float v)
     in
     Dom.appendChild sliders_container size_slider;
+
+    let ncreets_slider =
+      create_slider ~label_text:"Number of Creets"
+        ~min_val:1. ~max_val:20. ~step_val:1. ~initial_val:(float_of_int !number_creets)
+        ~on_change:(fun v -> number_creets := int_of_float v)
+    in
+    Dom.appendChild sliders_container ncreets_slider;
 
     let infection_slider =
       create_slider ~label_text:"Infection Duration"
